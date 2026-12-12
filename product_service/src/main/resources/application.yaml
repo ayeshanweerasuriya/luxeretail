@@ -1,3 +1,22 @@
+
 spring:
   application:
     name: product-service
+
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+info:
+  app:
+    name: LuxeRetail Product Service
+    description: Product management microservice
+    version: 1.0.0
