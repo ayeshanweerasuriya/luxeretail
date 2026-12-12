@@ -1,0 +1,27 @@
+
+services:
+  inventory-db:
+    image: postgres:17-alpine
+    container_name: luxeretail-inventory-db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: luxeretail_inventory
+      POSTGRES_USER: inventory_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - inventory-postgres-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inventory_user -d luxeretail_inventory"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  inventory-postgres-data:
