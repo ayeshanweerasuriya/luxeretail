@@ -1,6 +1,7 @@
 
 package com.luxeretail.inventory.controller;
 
+import com.luxeretail.inventory.dto.InventoryCreateRequest;
 import com.luxeretail.inventory.dto.StockRequest;
 import com.luxeretail.inventory.model.Inventory;
 import com.luxeretail.inventory.service.InventoryService;
@@ -87,6 +88,35 @@ public class InventoryController {
             return ResponseEntity
                     .status(HttpStatus.NOT_FOUND)
                     .body(e.getMessage());
+
+        } catch (IllegalArgumentException e) {
+
+            return ResponseEntity
+                    .badRequest()
+                    .body(e.getMessage());
+
+        } catch (IllegalStateException e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body(e.getMessage());
+        }
+    }
+
+    // Create product inventory
+    @PostMapping
+    public ResponseEntity<?> createInventory(
+            @RequestBody InventoryCreateRequest request) {
+
+        try {
+            Inventory result = inventoryService.createInventory(
+                    request.getProductId(),
+                    request.getInitialQuantity()
+            );
+
+            return ResponseEntity
+                    .status(HttpStatus.CREATED)
+                    .body(result);
 
         } catch (IllegalArgumentException e) {
 

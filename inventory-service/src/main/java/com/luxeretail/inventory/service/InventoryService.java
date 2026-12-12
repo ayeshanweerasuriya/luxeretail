@@ -2,76 +2,100 @@
 package com.luxeretail.inventory.service;
 
 import com.luxeretail.inventory.model.Inventory;
+import com.luxeretail.inventory.repository.InventoryRepository;
 import org.springframework.stereotype.Service;
-
-import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.NoSuchElementException;
 
 @Service
 public class InventoryService {
 
-    private final ConcurrentHashMap<Long, Inventory> inventory =
-            new ConcurrentHashMap<>();
+    private final InventoryRepository inventoryRepository;
 
-    public InventoryService() {
-
-        // Temporary sample inventory for local development.
-        inventory.put(1L, new Inventory(1L, 10, 0));
-        inventory.put(2L, new Inventory(2L, 25, 0));
+    public InventoryService(InventoryRepository inventoryRepository) {
+        this.inventoryRepository = inventoryRepository;
     }
 
+    @Transactional(readOnly = true)
     public Inventory getInventory(Long productId) {
-
-        return inventory.get(productId);
+        return inventoryRepository.findById(productId)
+                .orElse(null);
     }
 
+    @Transactional
     public Inventory reserveStock(Long productId, int quantity) {
 
         validateQuantity(quantity);
 
-        return inventory.compute(productId, (id, current) -> {
+        Inventory inventory = inventoryRepository
+                .findByProductIdForUpdate(productId)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Product inventory not found"));
 
-            if (current == null) {
-                throw new NoSuchElementException(
-                        "Product inventory not found");
-            }
+        if (inventory.getAvailableQuantity() < quantity) {
+            throw new IllegalStateException(
+                    "Insufficient stock available");
+        }
 
-            if (current.getAvailableQuantity() < quantity) {
-                throw new IllegalStateException(
-                        "Insufficient stock available");
-            }
+        inventory.setAvailableQuantity(
+                inventory.getAvailableQuantity() - quantity);
 
-            return new Inventory(
-                    id,
-                    current.getAvailableQuantity() - quantity,
-                    current.getReservedQuantity() + quantity
-            );
-        });
+        inventory.setReservedQuantity(
+                inventory.getReservedQuantity() + quantity);
+
+        return inventory;
     }
 
+    @Transactional
     public Inventory releaseStock(Long productId, int quantity) {
 
         validateQuantity(quantity);
 
-        return inventory.compute(productId, (id, current) -> {
+        Inventory inventory = inventoryRepository
+                .findByProductIdForUpdate(productId)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Product inventory not found"));
 
-            if (current == null) {
-                throw new NoSuchElementException(
-                        "Product inventory not found");
-            }
+        if (inventory.getReservedQuantity() < quantity) {
+            throw new IllegalStateException(
+                    "Insufficient reserved stock");
+        }
 
-            if (current.getReservedQuantity() < quantity) {
-                throw new IllegalStateException(
-                        "Insufficient reserved stock");
-            }
+        inventory.setAvailableQuantity(
+                inventory.getAvailableQuantity() + quantity);
 
-            return new Inventory(
-                    id,
-                    current.getAvailableQuantity() + quantity,
-                    current.getReservedQuantity() - quantity
-            );
-        });
+        inventory.setReservedQuantity(
+                inventory.getReservedQuantity() - quantity);
+
+        return inventory;
+    }
+
+    @Transactional
+    public Inventory createInventory(Long productId, int initialQuantity) {
+
+        if (productId == null || productId <= 0) {
+            throw new IllegalArgumentException(
+                    "Product ID must be greater than zero");
+        }
+
+        if (initialQuantity < 0) {
+            throw new IllegalArgumentException(
+                    "Initial quantity cannot be negative");
+        }
+
+        if (inventoryRepository.existsById(productId)) {
+            throw new IllegalStateException(
+                    "Inventory already exists for this product");
+        }
+
+        Inventory inventory = new Inventory(
+                productId,
+                initialQuantity,
+                0
+        );
+
+        return inventoryRepository.save(inventory);
     }
 
     private void validateQuantity(int quantity) {
